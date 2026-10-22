@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Key_Account__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Legacy flag. Replaced by Key_Account__c; nothing sets it any more.</description>
+    <label>Is Key Account</label>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

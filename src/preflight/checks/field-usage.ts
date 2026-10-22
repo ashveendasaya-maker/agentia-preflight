@@ -62,7 +62,7 @@ export function fieldFindings(assessments: FieldAssessment[], target: string): D
           replacementPct: s?.populatedPct,
           verdict: a.verdict,
         },
-        detail: `${where(file, first.line)} ${usage} ${key}, which is ${describeShare(a)} in ${target}. ${impact}${s ? ` ${a.object}.${s.field} ("${s.label}") is a similar field that real data uses: ${s.populatedPct}% populated.` : ''}`,
+        detail: `${where(file, first.line)} ${usage} ${key}, which is ${describeShare(a)} in ${target}. ${impact}${s ? ` ${a.object}.${s.field} ("${s.label}") is a similar field that real data uses: ${s.populatedPct}% ${a.profile!.type === 'boolean' ? 'checked' : 'populated'}.` : ''}`,
         file,
         fix: s
           ? `Replace ${a.field} with ${s.field} in ${file}${refs.length > 1 ? ` (lines ${refs.map((r) => r.line).join(', ')})` : ` (line ${first.line})`}, then re-run preflight.`
