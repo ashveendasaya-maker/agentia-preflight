@@ -1,0 +1,92 @@
+{
+  "name": "agentia-cli-preflight",
+  "description": "Score promotion risk before it happens: dependencies, quality gates, job history and dead-field detection",
+  "version": "0.1.0",
+  "author": "Agentia Preflight Team",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": "./dist/index.js",
+  "license": "MIT",
+  "keywords": [
+    "oclif-plugin",
+    "agentia",
+    "copado",
+    "salesforce",
+    "devops",
+    "preflight",
+    "release-management"
+  ],
+  "files": [
+    "/dist",
+    "/oclif.manifest.json",
+    "/skills"
+  ],
+  "dependencies": {
+    "@copado/agentia-plugin-sdk": "^0.1.1",
+    "cross-spawn": "^7.0.6"
+  },
+  "peerDependencies": {
+    "@oclif/core": "^4"
+  },
+  "devDependencies": {
+    "@oclif/core": "^4",
+    "@types/cross-spawn": "^6.0.6",
+    "@types/node": "^22",
+    "oclif": "^4",
+    "shx": "^0.3.3",
+    "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "agentia": {
+    "hostApi": 1,
+    "requires": [
+      "ai.ask",
+      "environment.get",
+      "environment.list",
+      "format.table",
+      "job.list",
+      "organization.healthCheck",
+      "pipeline.get",
+      "promotion.list",
+      "work.getWorkItem",
+      "workspace.current"
+    ],
+    "permissions": {
+      "network": [
+        "hooks.slack.com"
+      ],
+      "files": "project",
+      "commands": [
+        "git",
+        "sf"
+      ],
+      "env": [
+        "SLACK_WEBHOOK_URL"
+      ]
+    }
+  },
+  "oclif": {
+    "bin": "agentia",
+    "dirname": "agentia-cli",
+    "commands": "./dist/commands",
+    "topics": {
+      "preflight": {
+        "description": "Score promotion risk before it happens"
+      },
+      "fieldguard": {
+        "description": "Find code that relies on fields real data never populates"
+      }
+    }
+  },
+  "scripts": {
+    "build": "shx rm -rf dist && tsc -b",
+    "clean": "shx rm -f oclif.manifest.json",
+    "prepack": "npm run build && oclif manifest",
+    "postpack": "npm run clean",
+    "test": "npm run build && node --test \"test/**/*.test.js\"",
+    "lint": "tsc --noEmit"
+  }
+}
