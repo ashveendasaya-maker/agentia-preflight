@@ -69,6 +69,16 @@ export async function runPreflight(options: EngineOptions): Promise<PreflightRes
     } catch (error) {
       raw = {check: name, findings: [], reason: error instanceof Error ? error.message : String(error), status: 'error' as const}
     }
+    // A check that could not run has not shown the change is safe, so an incomplete run can never be GREEN.
+    if (raw.status !== 'ran') {
+      raw.findings.push({
+        check: name,
+        detail: `The ${name} check ${raw.status === 'error' ? 'failed' : 'did not run'}: ${raw.reason ?? 'no reason given'} Its risks are unverified.`,
+        fix: name === 'quality-gates' || (name === 'history' && !host) ? 'Run without --offline so Copado data is available.' : 'Pass --target-org <alias> (or authorize the target environment with `sf org login web`) and run again.',
+        severity: 'amber',
+        title: `${name} check ${raw.status === 'error' ? 'failed' : 'could not run'}`,
+      })
+    }
     const sorted = [...raw.findings].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity])
     checks.push({...raw, findings: sorted.map((f, i) => ({...f, id: `${prefix}-${String(i + 1).padStart(3, '0')}`}))})
   }

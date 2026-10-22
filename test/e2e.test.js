@@ -176,6 +176,16 @@ test('deleting a field that other code still uses is RED', async () => {
   process.exitCode = 0
 })
 
+test('a run with checks that could not run is never GREEN', async () => {
+  const result = await run(PreflightRun, ['--offline', '--base', 'main'])
+  assert.equal(result.context.targetOrg, undefined)
+  assert.notEqual(result.level, 'GREEN')
+  const unverified = result.checks.flatMap((c) => c.findings).filter((f) => /could not run/.test(f.title)).map((f) => f.check)
+  // dependencies still ran its local deletion check; history and field-usage need Copado or an org.
+  assert.deepEqual(unverified.sort(), ['field-usage', 'history'])
+  process.exitCode = 0
+})
+
 test('--offline runs without the Agentia host and says so', async () => {
   const result = await run(PreflightRun, ['--offline', '--target-org', 'uat', '--base', 'main'])
   assert.ok(result.context.notes.some((n) => /without the Agentia host/.test(n)))

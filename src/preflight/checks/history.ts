@@ -41,6 +41,13 @@ export const historyCheck: Check = async ({changes, context, host, sf}) => {
           severity: 'pass',
           title: 'Target promotions are healthy',
         })
+      } else {
+        findings.push({
+          check: 'history',
+          detail: `No promotions into ${target ?? 'any environment'} in the last 30 days, so there is no track record to judge.`,
+          severity: 'info',
+          title: 'No recent promotions to target',
+        })
       }
     } catch (error) {
       notes.push(`Promotion history unavailable: ${errorMessage(error)}`)
