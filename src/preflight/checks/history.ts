@@ -16,41 +16,46 @@ export const historyCheck: Check = async ({changes, context, host, sf}) => {
   const target = context.target?.environmentName
 
   if (host) {
-    try {
-      const promotions = await host.promotion.list({pageSize: 50})
-      const recent = promotions
-        .filter((p) => !target || p.destinationEnvironmentName?.toLowerCase() === target.toLowerCase())
-        .filter((p) => !p.isBackPromotion)
-        .filter((p) => !p.createdDate || Date.now() - Date.parse(p.createdDate) < 30 * DAY)
-        .sort((a, b) => Date.parse(b.createdDate ?? '0') - Date.parse(a.createdDate ?? '0'))
-        .slice(0, 10)
-      const failed = recent.filter((p) => FAILED.test(p.status ?? ''))
-      if (recent.length > 0 && failed.length / recent.length >= 0.3) {
-        findings.push({
-          check: 'history',
-          data: {failed: failed.map((p) => ({name: p.name, status: p.status}))},
-          detail: `${failed.length} of the last ${recent.length} promotions into ${target ?? 'this pipeline'} did not complete (${failed.map((p) => `${p.name}: ${p.status}`).join(', ')}). The environment may be drifting or blocked.`,
-          fix: `Check the failed promotions with \`agentia cicd promotion get <id>\` before adding another change to ${target ?? 'the environment'}.`,
-          severity: 'amber',
-          title: `Unstable target: ${failed.length}/${recent.length} recent promotions failed`,
-        })
-      } else if (recent.length > 0) {
-        findings.push({
-          check: 'history',
-          detail: `${recent.length - failed.length} of the last ${recent.length} promotions into ${target ?? 'this pipeline'} completed.`,
-          severity: 'pass',
-          title: 'Target promotions are healthy',
-        })
-      } else {
-        findings.push({
-          check: 'history',
-          detail: `No promotions into ${target ?? 'any environment'} in the last 30 days, so there is no track record to judge.`,
-          severity: 'info',
-          title: 'No recent promotions to target',
-        })
+    if (!target) {
+      // Promotions into other environments say nothing about this target, so do not judge it on them.
+      notes.push('Promotion history skipped: the target Copado environment is unknown (set an active story or pass --target-environment).')
+    } else {
+      try {
+        const promotions = await host.promotion.list({pageSize: 50})
+        const recent = promotions
+          .filter((p) => p.destinationEnvironmentName?.toLowerCase() === target.toLowerCase())
+          .filter((p) => !p.isBackPromotion)
+          .filter((p) => !p.createdDate || Date.now() - Date.parse(p.createdDate) < 30 * DAY)
+          .sort((a, b) => Date.parse(b.createdDate ?? '0') - Date.parse(a.createdDate ?? '0'))
+          .slice(0, 10)
+        const failed = recent.filter((p) => FAILED.test(p.status ?? ''))
+        if (recent.length > 0 && failed.length / recent.length >= 0.3) {
+          findings.push({
+            check: 'history',
+            data: {failed: failed.map((p) => ({name: p.name, status: p.status}))},
+            detail: `${failed.length} of the last ${recent.length} promotions into ${target} did not complete (${failed.map((p) => `${p.name}: ${p.status}`).join(', ')}). The environment may be drifting or blocked.`,
+            fix: `Check the failed promotions with \`agentia cicd promotion get <id>\` before adding another change to ${target}.`,
+            severity: 'amber',
+            title: `Unstable target: ${failed.length}/${recent.length} recent promotions failed`,
+          })
+        } else if (recent.length > 0) {
+          findings.push({
+            check: 'history',
+            detail: `${recent.length - failed.length} of the last ${recent.length} promotions into ${target} completed.`,
+            severity: 'pass',
+            title: 'Target promotions are healthy',
+          })
+        } else {
+          findings.push({
+            check: 'history',
+            detail: `No promotions into ${target} in the last 30 days, so there is no track record to judge.`,
+            severity: 'info',
+            title: 'No recent promotions to target',
+          })
+        }
+      } catch (error) {
+        notes.push(`Promotion history unavailable: ${errorMessage(error)}`)
       }
-    } catch (error) {
-      notes.push(`Promotion history unavailable: ${errorMessage(error)}`)
     }
 
     const storyName = context.story?.name

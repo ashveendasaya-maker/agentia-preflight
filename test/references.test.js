@@ -63,6 +63,18 @@ test('scanApex finds inline SOQL, dynamic SOQL, typed record access, schema toke
   assert.deepEqual([...new Set(result.objects.map((o) => o.object))].sort(), ['Account', 'Opportunity'])
 })
 
+test('scanApex treats a variable named like an sObject as the variable, not a schema token', () => {
+  const src = `public class Stamp {
+  public static void run(Contact contact) {
+    Account account = new Account();
+    account.Is_Key_Account__c = true;
+    Object o = contact.Legacy__c;
+    Schema.SObjectField f = Schema.Account.Tier__c;
+  }
+}`
+  assert.deepEqual(pick(scanApex('classes/Stamp.cls', src).fields), ['Account.Is_Key_Account__c:write', 'Account.Tier__c:read', 'Contact.Legacy__c:read'])
+})
+
 test('scanFlow resolves $Record, lookups, updates and filters', () => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">

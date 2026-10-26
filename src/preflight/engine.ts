@@ -34,6 +34,16 @@ export type EngineOptions = {
 
 const SEVERITY_ORDER = {red: 0, amber: 1, info: 2, pass: 3} as const
 
+/** What to do so an unverified check can run in full next time. */
+function unverifiedFix(name: CheckName, reason: string | undefined, hasHost: boolean): string {
+  if (/target org/i.test(reason ?? '') || name === 'dependencies' || name === 'field-usage') {
+    return 'Pass --target-org <alias> (or authorize the target environment with `sf org login web`) and run again.'
+  }
+  if (!hasHost) return 'Run without --offline so Copado data is available.'
+  if (/environment is unknown/i.test(reason ?? '')) return 'Set the active story with `agentia cicd work set <story>`, or pass --target-environment <name>.'
+  return 'Check the Copado connection (`agentia auth get`, `agentia cicd health-check`) and run again.'
+}
+
 /**
  * One red finding blocks the promotion. Ambers lower confidence but do not block. The numeric score is
  * there for trend lines in the report; the level is what gates.
@@ -69,14 +79,16 @@ export async function runPreflight(options: EngineOptions): Promise<PreflightRes
     } catch (error) {
       raw = {check: name, findings: [], reason: error instanceof Error ? error.message : String(error), status: 'error' as const}
     }
-    // A check that could not run has not shown the change is safe, so an incomplete run can never be GREEN.
-    if (raw.status !== 'ran') {
+    // A check that could not run, or ran without some of its data (it reports a reason), has not shown the change
+    // is safe, so an incomplete run can never be GREEN.
+    if (raw.status !== 'ran' || raw.reason) {
+      const outcome = raw.status === 'error' ? 'failed' : raw.status === 'skipped' ? 'could not run' : 'only partly ran'
       raw.findings.push({
         check: name,
-        detail: `The ${name} check ${raw.status === 'error' ? 'failed' : 'did not run'}: ${raw.reason ?? 'no reason given'} Its risks are unverified.`,
-        fix: name === 'quality-gates' || (name === 'history' && !host) ? 'Run without --offline so Copado data is available.' : 'Pass --target-org <alias> (or authorize the target environment with `sf org login web`) and run again.',
+        detail: `The ${name} check ${outcome}: ${raw.reason ?? 'no reason given'} Its risks are unverified.`,
+        fix: unverifiedFix(name, raw.reason, Boolean(host)),
         severity: 'amber',
-        title: `${name} check ${raw.status === 'error' ? 'failed' : 'could not run'}`,
+        title: `${name} check ${outcome}`,
       })
     }
     const sorted = [...raw.findings].sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity])
