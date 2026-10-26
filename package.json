@@ -2,7 +2,7 @@
   "name": "agentia-cli-preflight",
   "description": "Score promotion risk before it happens: dependencies, quality gates, job history and dead-field detection",
   "version": "0.1.0",
-  "author": "Agentia Preflight Team",
+  "author": "Ashveen Dasaya",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
