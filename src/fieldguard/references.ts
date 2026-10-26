@@ -179,13 +179,16 @@ export function scanApex(file: string, source: string): ScanResult {
     const [, owner, field, assign] = m
     const usage: RefUsage = assign ? 'write' : 'read'
     const prefix = text.slice(Math.max(0, m.index! - 7), m.index!)
-    if (/Schema\.$/.test(prefix) || isSObjectName(owner)) {
-      // Schema token, e.g. Account.Is_VIP__c or Schema.Account.Is_VIP__c
-      if (isSObjectName(owner)) pushRef(owner, field, m.index!, 'read')
+    const schemaPrefixed = /Schema\.$/.test(prefix)
+    // A declared variable wins over an sObject of the same name: Apex is case-insensitive, so `account.X__c = 1`
+    // on `Account account` is a write through the variable, not a schema token.
+    const type = schemaPrefixed ? undefined : varTypes.get(owner.toLowerCase())
+    if (type) {
+      pushRef(type, field, m.index!, usage)
       continue
     }
-    const type = varTypes.get(owner.toLowerCase())
-    if (type) pushRef(type, field, m.index!, usage)
+    // Schema token, e.g. Account.Is_VIP__c or Schema.Account.Is_VIP__c
+    if (isSObjectName(owner)) pushRef(owner, field, m.index!, 'read')
   }
   // Constructor assignments: new Account(Is_VIP__c = true)
   for (const m of text.matchAll(/new\s+([A-Za-z0-9_]+)\s*\(([^)]*)\)/g)) {

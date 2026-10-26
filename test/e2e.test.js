@@ -160,6 +160,46 @@ test('after the agent fixes both findings, preflight turns GREEN and the report 
   assert.match(html, /<div class="badge GREEN">GREEN<\/div>/)
 })
 
+const unverified = (result) => result.checks.flatMap((c) => c.findings).filter((f) => / check (could not run|only partly ran|failed)$/.test(f.title)).map((f) => f.check).sort()
+
+test('a clean change checked --offline is never GREEN: the Copado parts are unverified', async () => {
+  const result = await run(PreflightRun, ['--offline', '--target-org', 'uat', '--base', 'main'])
+  assert.equal(result.level, 'AMBER')
+  assert.deepEqual(unverified(result), ['history', 'quality-gates'])
+  process.exitCode = 0
+})
+
+test('a clean change is never GREEN when Copado is unreachable', async () => {
+  const down = async () => {
+    throw new Error('ECONNREFUSED')
+  }
+  globalThis[HOST_KEY] = fakeHost({job: {list: down}, organization: {healthCheck: down}, promotion: {list: down}})
+  try {
+    const result = await run(PreflightRun, [])
+    assert.equal(result.level, 'AMBER')
+    assert.deepEqual(unverified(result), ['history', 'quality-gates'])
+    assert.match(result.checks.find((c) => c.check === 'quality-gates').reason, /ECONNREFUSED/)
+  } finally {
+    globalThis[HOST_KEY] = fakeHost()
+    process.exitCode = 0
+  }
+})
+
+test('without a known target environment, promotions into other environments are not judged', async () => {
+  const failedElsewhere = [1, 2, 3].map((i) => ({createdDate: new Date().toISOString(), destinationEnvironmentName: 'PROD', id: `p${i}`, name: `P-${i}`, status: 'Failed'}))
+  globalThis[HOST_KEY] = fakeHost({promotion: {list: async () => failedElsewhere}, workspace: {current: async () => ({baseBranch: 'main', defaults: {}})}})
+  try {
+    const result = await run(PreflightRun, ['--target-org', 'uat', '--check', 'history'])
+    const titles = result.checks[0].findings.map((f) => f.title)
+    assert.ok(!titles.some((t) => /Unstable target/.test(t)), titles.join('; '))
+    assert.deepEqual(unverified(result), ['history'])
+    assert.match(result.checks[0].reason, /target Copado environment is unknown/)
+  } finally {
+    globalThis[HOST_KEY] = fakeHost()
+    process.exitCode = 0
+  }
+})
+
 test('deleting a field that other code still uses is RED', async () => {
   write(`${SRC}/objects/Account/fields/Legacy_Score__c.field-meta.xml`, '<CustomField/>\n')
   write(`${SRC}/classes/ScoreReader.cls`, 'public class ScoreReader { public static Object read(Account a) { return a.Legacy_Score__c; } }\n')
