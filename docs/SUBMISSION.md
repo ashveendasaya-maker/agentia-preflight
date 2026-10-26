@@ -64,10 +64,10 @@ gives a plain-English explanation of any finding, and `--ai` adds one from Copad
 
 The things only you can do:
 
-- [ ] Seed a Developer org with made-up data (`demo/seed-org.ps1`) and run the demo once end to end against it.
+- [x] Seed a Developer org with made-up data (`demo/seed-org.ps1` or `demo/seed-org.sh`) and run the demo once end to end against it.
 - [ ] Optional: create the US-247 story in a real Copado pipeline so the final submit happens on camera.
 - [ ] Record the demo video from the real session (see `demo/README.md`).
-- [ ] Replace the `author` field in `package.json` and the copyright line in `LICENSE` with the team's names.
-- [ ] Push to a **public** GitHub repository.
-- [ ] Confirm the team accepts Copado's exclusive, perpetual license to the submission.
+- [x] Set the `author` field in `package.json` and the copyright line in `LICENSE` to the entrant's name.
+- [x] Push to a **public** GitHub repository.
+- [ ] Confirm you accept Copado's exclusive, perpetual license to the submission.
 - [ ] Submit the repository, the video and this description by Oct 26, 2026.
