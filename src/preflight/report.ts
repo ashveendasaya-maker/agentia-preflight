@@ -81,17 +81,17 @@ function findingMarkdown(f: Finding): string[] {
 }
 
 function html(s: string): string {
-  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 }
 
 /** Self-contained HTML report: no external assets, so it can be attached or opened offline. */
 export function renderHtml(result: PreflightResult): string {
   const findings = result.checks.flatMap((c) => c.findings)
   const card = (f: Finding) => `
-    <article class="finding ${f.severity}">
-      <header><span class="pill ${f.severity}">${f.severity.toUpperCase()}</span><code>${f.id}</code><h3>${html(f.title)}</h3></header>
+    <article class="finding ${html(f.severity)}">
+      <header><span class="pill ${html(f.severity)}">${html(f.severity.toUpperCase())}</span><code>${html(f.id)}</code><h3>${html(f.title)}</h3></header>
       <p>${html(f.detail)}</p>
-      ${f.file ? `<p class="where">${html(f.file)}${f.line ? `:${f.line}` : ''}</p>` : ''}
+      ${f.file ? `<p class="where">${html(f.file)}${f.line ? `:${html(String(f.line))}` : ''}</p>` : ''}
       ${f.fix ? `<p class="fix"><strong>Fix:</strong> ${html(f.fix)}</p>` : ''}
     </article>`
   const rows = result.checks
@@ -99,7 +99,7 @@ export function renderHtml(result: PreflightResult): string {
       const red = c.findings.filter((f) => f.severity === 'red').length
       const amber = c.findings.filter((f) => f.severity === 'amber').length
       const state = c.status !== 'ran' ? c.status : red ? 'blocking' : amber ? 'warnings' : 'clear'
-      return `<tr><td>${html(CHECK_TITLES[c.check])}</td><td><span class="state ${state}">${state}</span>${c.reason ? `<div class="reason">${html(c.reason)}</div>` : ''}</td><td>${red}</td><td>${amber}</td></tr>`
+      return `<tr><td>${html(CHECK_TITLES[c.check] ?? String(c.check))}</td><td><span class="state ${html(state)}">${html(state)}</span>${c.reason ? `<div class="reason">${html(c.reason)}</div>` : ''}</td><td>${red}</td><td>${amber}</td></tr>`
     })
     .join('')
   return `<!doctype html>
@@ -127,7 +127,7 @@ th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vert
 .where{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--muted);overflow-wrap:anywhere}.fix{margin-bottom:0}
 h2{margin-top:32px}code{font-family:ui-monospace,Consolas,monospace}footer{color:var(--muted);margin-top:32px;font-size:13px}
 </style></head><body><main>
-<section class="hero"><div class="badge ${result.level}">${result.level}</div><div><h1>${html(verdictLine(result))}</h1><p>Risk score ${result.score}/100 · ${result.counts.red} red · ${result.counts.amber} amber · ${result.counts.pass} passed</p></div></section>
+<section class="hero"><div class="badge ${html(result.level)}">${html(result.level)}</div><div><h1>${html(verdictLine(result))}</h1><p>Risk score ${html(String(result.score))}/100 · ${html(String(result.counts.red))} red · ${html(String(result.counts.amber))} amber · ${html(String(result.counts.pass))} passed</p></div></section>
 <dl><dt>Story</dt><dd>${html(storyLabel(result))}</dd><dt>Target</dt><dd>${html(targetLabel(result))}</dd><dt>Compared against</dt><dd><code>${html(result.context.baseRef)}</code></dd><dt>Generated</dt><dd>${html(result.generatedAt)}</dd></dl>
 <h2>Checks</h2><table><thead><tr><th>Check</th><th>Status</th><th>Red</th><th>Amber</th></tr></thead><tbody>${rows}</tbody></table>
 <h2>Findings</h2>${findings.map(card).join('') || '<p>No findings.</p>'}

@@ -89,6 +89,14 @@ export function sameOrgId(a?: string, b?: string): boolean {
   return Boolean(a && b && a.slice(0, 15) === b.slice(0, 15))
 }
 
+/**
+ * True for a Salesforce API name (Account, Key_Account__c, ns__Thing__c). Object and field names are placed
+ * into SOQL as identifiers, which cannot be quoted, so anything else must be refused before it reaches a query.
+ */
+export function isApiName(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z]\w{0,79}$/.test(value)
+}
+
 /** Escapes a value for a single-quoted SOQL string literal. */
 export function soqlString(value: string): string {
   return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`

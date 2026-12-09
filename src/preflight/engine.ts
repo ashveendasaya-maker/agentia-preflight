@@ -5,6 +5,7 @@ import type {AgentiaPluginHost} from '@copado/agentia-plugin-sdk'
 
 import {DEFAULT_THRESHOLDS, type Thresholds} from '../fieldguard/check.js'
 import {FieldProfiler} from '../fieldguard/profile.js'
+import {ensureIgnoredDir} from '../lib/git.js'
 import type {SfClient} from '../lib/sf.js'
 import {type CheckName, type CheckResult, type Finding, type PreflightContext, type PreflightResult, type RiskLevel} from '../lib/types.js'
 import {analyzeChanges} from './changes.js'
@@ -106,10 +107,8 @@ export function lastRunPath(root: string): string {
 
 export function saveRun(result: PreflightResult): string {
   const file = lastRunPath(result.context.repoRoot)
-  fs.mkdirSync(path.dirname(file), {recursive: true})
   // Keep the cache out of git without asking the user to edit their .gitignore.
-  const ignore = path.join(path.dirname(file), '.gitignore')
-  if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '*\n')
+  ensureIgnoredDir(path.dirname(file))
   fs.writeFileSync(file, JSON.stringify(result, null, 2))
   return file
 }

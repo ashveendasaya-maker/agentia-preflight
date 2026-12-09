@@ -37,6 +37,16 @@ export const thresholdFlags = {
   'stale-days': Flags.integer({default: 365, description: 'A field whose newest value is older than this many days is stale.'}),
 }
 
+/**
+ * Text from outside Preflight (Copado records, Slack, the AI agent, the org) printed to the terminal: control
+ * characters are removed so a value cannot forge extra log lines' formatting or send terminal escape codes.
+ * Newlines and tabs are kept.
+ */
+export function plain(text: string): string {
+  // eslint-disable-next-line no-control-regex
+  return text.replaceAll(/[\u0000-\u0008\u000B-\u001F\u007F-\u009F]/g, '')
+}
+
 const MARK: Record<Severity, string> = {amber: 'AMBER', info: 'info', pass: 'pass', red: 'RED'}
 
 export function findingRows(findings: Finding[]): Array<Record<string, unknown>> {

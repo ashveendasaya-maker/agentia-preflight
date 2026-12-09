@@ -24,7 +24,7 @@
   ],
   "dependencies": {
     "@copado/agentia-plugin-sdk": "^0.1.1",
-    "cross-spawn": "^7.0.6"
+    "cross-spawn": "^7.1.2"
   },
   "peerDependencies": {
     "@oclif/core": "^4"
@@ -34,7 +34,7 @@
     "@types/cross-spawn": "^6.0.6",
     "@types/node": "^22",
     "oclif": "^4",
-    "shx": "^0.3.3",
+    "shx": "^0.4.0",
     "typescript": "^5"
   },
   "engines": {
@@ -88,5 +88,10 @@
     "postpack": "npm run clean",
     "test": "npm run build && node --test \"test/**/*.test.js\"",
     "lint": "tsc --noEmit"
+  },
+  "overrides": {
+    "@oclif/core": {
+      "minimatch": "^11.0.10"
+    }
   }
 }
