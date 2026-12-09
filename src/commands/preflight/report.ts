@@ -4,6 +4,7 @@ import path from 'node:path'
 import {AgentiaCommand} from '@copado/agentia-plugin-sdk'
 import {Flags} from '@oclif/core'
 
+import {plain} from '../../lib/command-support.js'
 import {repoRoot} from '../../lib/git.js'
 import {loadRun} from '../../preflight/engine.js'
 import {renderHtml, renderMarkdown, slackPayload} from '../../preflight/report.js'
@@ -35,9 +36,19 @@ summary to a Slack incoming webhook (from --slack-webhook or the SLACK_WEBHOOK_U
 
     const formats = flags.format === 'both' ? ['md', 'html'] : [flags.format]
     const files: string[] = []
+    if (flags.output) {
+      // The report is only ever a .md or .html file, so --output cannot be used to overwrite anything else.
+      const ext = path.extname(flags.output).toLowerCase()
+      const allowed = flags.format === 'both' ? ['', '.md', '.html'] : [`.${flags.format}`]
+      if (!allowed.includes(ext)) {
+        this.error(`--output must end in ${flags.format === 'both' ? '.md or .html (or have no extension)' : `.${flags.format}`}.`, {exit: 2})
+      }
+    }
     for (const ext of formats) {
       const base = flags.output ? path.resolve(flags.output) : path.join(root, '.preflight', `report.${ext}`)
       const file = flags.format === 'both' ? base.replace(/\.(md|html)$/i, '') + `.${ext}` : base
+      if (fs.existsSync(file) && !fs.lstatSync(file).isFile()) this.error(`${file} exists and is not a regular file.`, {exit: 2})
+      if (flags.output && !fs.existsSync(path.dirname(file))) this.error(`Folder ${path.dirname(file)} does not exist.`, {exit: 2})
       fs.mkdirSync(path.dirname(file), {recursive: true})
       fs.writeFileSync(file, ext === 'md' ? renderMarkdown(result) : renderHtml(result))
       files.push(file)
@@ -51,7 +62,7 @@ summary to a Slack incoming webhook (from --slack-webhook or the SLACK_WEBHOOK_U
       const response = await this.withSpinner('Posting to Slack', () =>
         fetch(url, {body: JSON.stringify(slackPayload(result)), headers: {'content-type': 'application/json'}, method: 'POST'}),
       )
-      if (!response.ok) this.error(`Slack returned ${response.status}: ${(await response.text()).slice(0, 200)}`)
+      if (!response.ok) this.error(`Slack returned ${response.status}: ${plain((await response.text()).slice(0, 200))}`)
       slack = 'posted'
     }
 

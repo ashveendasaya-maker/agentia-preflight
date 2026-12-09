@@ -5,8 +5,9 @@ import {Flags} from '@oclif/core'
 
 import {DEFAULT_THRESHOLDS, verdictFor} from '../../fieldguard/check.js'
 import {type FieldProfile, FieldProfiler, isProfileable} from '../../fieldguard/profile.js'
-import {host, runtime, thresholdFlags} from '../../lib/command-support.js'
+import {host, plain, runtime, thresholdFlags} from '../../lib/command-support.js'
 import {repoRoot} from '../../lib/git.js'
+import {isApiName} from '../../lib/sf.js'
 
 export default class FieldguardScan extends AgentiaCommand {
   static override description = `Profile how much real data uses each field in an org.
@@ -33,6 +34,9 @@ so it only needs read access to the object. Results are cached for an hour in .p
 
   public async run(): Promise<{profiles: Array<FieldProfile & {verdict: string}>}> {
     const {flags} = await this.parse(FieldguardScan)
+    for (const name of [...flags.object, ...(flags.field ?? [])]) {
+      if (!isApiName(name)) this.error(`"${plain(name)}" is not a Salesforce API name (letters, digits and underscores, starting with a letter).`, {exit: 2})
+    }
     let cacheDir: string | undefined
     try {
       cacheDir = path.join(await repoRoot(process.cwd()), '.preflight', 'cache')

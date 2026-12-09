@@ -1,7 +1,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-import type {SfClient, SfDescribe, SfField} from '../lib/sf.js'
+import {ensureIgnoredDir} from '../lib/git.js'
+import {type SfClient, type SfDescribe, type SfField, isApiName} from '../lib/sf.js'
 
 export type FieldProfile = {
   field: string
@@ -57,9 +58,12 @@ export class FieldProfiler {
       this.cachePath = path.join(options.cacheDir, `fieldguard-${org.replace(/[^A-Za-z0-9_.-]/g, '_')}.json`)
       if (!options.refresh) {
         try {
-          this.cache = JSON.parse(fs.readFileSync(this.cachePath, 'utf8')) as CacheFile
+          const parsed = JSON.parse(fs.readFileSync(this.cachePath, 'utf8')) as Partial<CacheFile> | null
+          if (parsed && typeof parsed.describes === 'object' && typeof parsed.profiles === 'object' && parsed.describes && parsed.profiles) {
+            this.cache = {describes: parsed.describes, profiles: parsed.profiles}
+          }
         } catch {
-          // No cache yet.
+          // No cache yet, or an unreadable one: start empty.
         }
       }
     }
@@ -68,6 +72,7 @@ export class FieldProfiler {
   private readonly maxAgeMs: number
 
   async describe(object: string): Promise<SfDescribe | undefined> {
+    if (!isApiName(object)) return undefined
     const key = object.toLowerCase()
     const cached = this.cache.describes[key]
     if (cached && this.fresh(cached.at)) return cached.value ?? undefined
@@ -85,6 +90,8 @@ export class FieldProfiler {
     const describe = await this.describe(object)
     const field = describe?.fields.find((f) => f.name.toLowerCase() === fieldName.toLowerCase())
     if (!describe || !field) return undefined
+    // Names come from describe (live or cached); check them again because they go into SOQL as identifiers.
+    if (!isApiName(describe.name) || !isApiName(field.name)) return undefined
     const key = `${describe.name}.${field.name}`.toLowerCase()
     const cached = this.cache.profiles[key]
     if (cached && this.fresh(cached.profiledAt)) return cached
@@ -131,6 +138,8 @@ export class FieldProfiler {
   save(): void {
     if (!this.cachePath) return
     fs.mkdirSync(path.dirname(this.cachePath), {recursive: true})
+    // fieldguard commands can run before any `preflight run`, so keep the org data out of git here too.
+    ensureIgnoredDir(path.dirname(this.cachePath))
     fs.writeFileSync(this.cachePath, JSON.stringify(this.cache, null, 2))
   }
 

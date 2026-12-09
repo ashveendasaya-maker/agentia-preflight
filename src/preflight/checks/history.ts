@@ -91,7 +91,7 @@ export const historyCheck: Check = async ({changes, context, host, sf}) => {
       const source = changes.sources.get(f) ?? readRepoFile(changes.root, f) ?? ''
       if (!isTestClass(source)) continue
       const name = f.split('/').pop()!.replace(/\.cls$/, '')
-      if (changedClasses.includes(name) || changedClasses.some((c) => new RegExp(`\\b${c}\\b`).test(source))) tests.add(name)
+      if (changedClasses.includes(name) || changedClasses.some((c) => mentionsWord(source, c))) tests.add(name)
     }
     if (tests.size > 0) {
       try {
@@ -133,4 +133,14 @@ export const historyCheck: Check = async ({changes, context, host, sf}) => {
 
   const ran = findings.length > 0
   return {check: 'history', findings, reason: notes.join(' ') || undefined, status: ran ? 'ran' : 'skipped'}
+}
+
+/** Whole-word search without building a RegExp from a file name, which may hold regex syntax. */
+function mentionsWord(source: string, word: string): boolean {
+  if (!word) return false
+  const isWordChar = (ch: string | undefined) => ch !== undefined && /\w/.test(ch)
+  for (let at = source.indexOf(word); at !== -1; at = source.indexOf(word, at + 1)) {
+    if (!isWordChar(source[at - 1]) && !isWordChar(source[at + word.length])) return true
+  }
+  return false
 }

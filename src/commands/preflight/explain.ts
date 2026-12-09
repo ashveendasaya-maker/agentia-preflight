@@ -1,7 +1,7 @@
 import {AgentiaCommand} from '@copado/agentia-plugin-sdk'
 import {Args, Flags} from '@oclif/core'
 
-import {host} from '../../lib/command-support.js'
+import {host, plain} from '../../lib/command-support.js'
 import {repoRoot} from '../../lib/git.js'
 import type {Finding} from '../../lib/types.js'
 import {allFindings, loadRun} from '../../preflight/engine.js'
@@ -50,8 +50,8 @@ Without an id, explains every red and amber finding from the last run. With --ai
     this.display(() => {
       if (explanations.length === 0) this.log(`Nothing to explain: the last run was ${result.level} with no red or amber findings.`)
       for (const e of explanations) {
-        this.log(e.text)
-        if (e.ai) this.log(`\nCopado release agent:\n${e.ai}`)
+        this.log(plain(e.text))
+        if (e.ai) this.log(`\nCopado release agent:\n${plain(e.ai)}`)
         this.log('')
       }
     })
