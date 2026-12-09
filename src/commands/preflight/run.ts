@@ -1,7 +1,7 @@
 import {AgentiaCommand} from '@copado/agentia-plugin-sdk'
 import {Flags, ux} from '@oclif/core'
 
-import {findingRows, host, runtime, sharedFlags, thresholdFlags} from '../../lib/command-support.js'
+import {findingRows, host, plain, runtime, sharedFlags, thresholdFlags} from '../../lib/command-support.js'
 import {CHECK_NAMES, type CheckName, type PreflightResult} from '../../lib/types.js'
 import {resolveContext} from '../../preflight/context.js'
 import {allFindings, runPreflight, saveRun} from '../../preflight/engine.js'
@@ -57,7 +57,7 @@ Exits with code 1 on RED (or on AMBER with --fail-on amber), so it can gate \`ag
     const saved = saveRun(result)
 
     this.display(() => {
-      const story = context.story ? `${context.story.name}${context.story.title ? ` — ${context.story.title}` : ''}` : 'no active story'
+      const story = context.story ? plain(`${context.story.name}${context.story.title ? ` — ${context.story.title}` : ''}`) : 'no active story'
       this.log('')
       this.log(`${ux.colorize(LEVEL_COLOR[result.level], ux.colorize('bold', `  PREFLIGHT ${result.level}  `))}  score ${result.score}/100  ·  ${story}  →  ${context.target?.environmentName ?? context.targetOrg ?? '?'}`)
       this.log(verdictLine(result))
@@ -87,7 +87,7 @@ Exits with code 1 on RED (or on AMBER with --fail-on amber), so it can gate \`ag
         this.log('')
         for (const f of actionable) this.log(`  ${ux.colorize('bold', f.id)} fix: ${f.fix ?? 'see `agentia preflight explain ' + f.id + '`'}`)
       }
-      for (const note of context.notes) this.log(ux.colorize('dim', `  note: ${note}`))
+      for (const note of context.notes) this.log(ux.colorize('dim', `  note: ${plain(note)}`))
       this.log('')
       this.log(ux.colorize('dim', `  Saved to ${saved}. Next: agentia preflight explain <id> · agentia preflight report`))
     })

@@ -70,12 +70,31 @@ export async function changedFiles(cwd: string, baseRef: string, includeUncommit
   return [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path))
 }
 
+/** Source files larger than this are skipped: metadata this big is generated, and reading it costs memory for nothing. */
+export const MAX_SOURCE_BYTES = 2 * 1024 * 1024
+
+/**
+ * Reads a file the change set names. The path comes from git output, so it is resolved and must stay inside the
+ * repo; symlinks are not followed (a branch could add one pointing at a file outside the repo).
+ */
 export function readRepoFile(root: string, relativePath: string): string | undefined {
+  const base = path.resolve(root)
+  const file = path.resolve(base, relativePath)
+  if (path.isAbsolute(relativePath) || (file !== base && !file.startsWith(base + path.sep))) return undefined
   try {
-    return fs.readFileSync(path.join(root, relativePath), 'utf8')
+    const stat = fs.lstatSync(file)
+    if (!stat.isFile() || stat.size > MAX_SOURCE_BYTES) return undefined
+    return fs.readFileSync(file, 'utf8')
   } catch {
     return undefined
   }
+}
+
+/** Puts a `*` .gitignore in a folder Preflight writes, so its org data and reports never get committed. */
+export function ensureIgnoredDir(dir: string): void {
+  fs.mkdirSync(dir, {recursive: true})
+  const ignore = path.join(dir, '.gitignore')
+  if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '*\n')
 }
 
 /** Every tracked and untracked file in the repo, for lookups such as "does this Apex class exist locally". */
