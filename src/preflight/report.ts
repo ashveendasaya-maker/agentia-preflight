@@ -51,6 +51,13 @@ const MD_TEXT: Readonly<Record<string, string>> = {'!': '\\!', '&': '&amp;', '<'
 /** Inside a code span nothing renders, so only what would end the span or break the table row is changed. */
 const MD_CODE: Readonly<Record<string, string>> = {'\n': ' ', '\r': ' ', '`': "'", '|': '\\|'}
 
+/** Slack mrkdwn: Slack asks for exactly &, < and > to be escaped, which also stops <url|text> links and @mentions. */
+const SLACK: Readonly<Record<string, string>> = {'&': '&amp;', '<': '&lt;', '>': '&gt;'}
+
+function slack(s: unknown): string {
+  return encodeWith(SLACK, /[&<>]/g, s)
+}
+
 /** A value inside a Markdown table cell: plain text only, on one line. */
 function esc(s: unknown): string {
   return encodeWith(MD_CELL, /[\n\r!&()*<>[\\\]_`|]/g, s)
@@ -173,13 +180,13 @@ ${result.context.notes.length ? `<h2>Notes</h2><ul>${result.context.notes.map((n
 /** Slack incoming-webhook payload (Block Kit). */
 export function slackPayload(result: PreflightResult): Record<string, unknown> {
   const blocking = result.checks.flatMap((c) => c.findings).filter((f) => f.severity === 'red' || f.severity === 'amber').slice(0, 8)
-  const text = `${LEVEL_ICON[result.level]} Preflight ${result.level} for ${storyLabel(result)} → ${targetLabel(result)}`
+  const text = `${LEVEL_ICON[result.level] ?? ''} Preflight ${slack(result.level)} for ${slack(storyLabel(result))} → ${slack(targetLabel(result))}`
   return {
     blocks: [
       {text: {text, type: 'plain_text'}, type: 'header'},
-      {text: {text: `*${verdictLine(result)}*\nRisk score ${result.score}/100 · ${result.counts.red} red · ${result.counts.amber} amber · ${result.counts.pass} passed`, type: 'mrkdwn'}, type: 'section'},
+      {text: {text: `*${verdictLine(result)}*\nRisk score ${slack(result.score)}/100 · ${slack(result.counts.red)} red · ${slack(result.counts.amber)} amber · ${slack(result.counts.pass)} passed`, type: 'mrkdwn'}, type: 'section'},
       ...(blocking.length
-        ? [{text: {text: blocking.map((f) => `${ICON[f.severity]} *${f.id}* ${f.title}${f.fix ? `\n    _Fix:_ ${f.fix}` : ''}`).join('\n'), type: 'mrkdwn'}, type: 'section'}]
+        ? [{text: {text: blocking.map((f) => `${ICON[f.severity] ?? ''} *${slack(f.id)}* ${slack(f.title)}${f.fix ? `\n    _Fix:_ ${slack(f.fix)}` : ''}`).join('\n'), type: 'mrkdwn'}, type: 'section'}]
         : []),
     ],
     text,

@@ -113,12 +113,36 @@ export function saveRun(result: PreflightResult): string {
   return file
 }
 
+/** Reads the last run back. The file sits in the user's repo, so anything that is not a run's shape is ignored. */
 export function loadRun(root: string): PreflightResult | undefined {
+  let parsed: unknown
   try {
-    return JSON.parse(fs.readFileSync(lastRunPath(root), 'utf8')) as PreflightResult
+    parsed = JSON.parse(fs.readFileSync(lastRunPath(root), 'utf8'))
   } catch {
     return undefined
   }
+  return isPreflightResult(parsed) ? parsed : undefined
+}
+
+const LEVELS = new Set(['AMBER', 'GREEN', 'RED'])
+const SEVERITIES = new Set(['amber', 'info', 'pass', 'red'])
+
+function isRecord(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
+}
+
+function isPreflightResult(v: unknown): v is PreflightResult {
+  if (!isRecord(v) || !LEVELS.has(v.level as string) || typeof v.score !== 'number' || typeof v.generatedAt !== 'string') return false
+  if (!isRecord(v.counts) || !['amber', 'info', 'pass', 'red'].every((k) => typeof (v.counts as Record<string, unknown>)[k] === 'number')) return false
+  if (!isRecord(v.context) || typeof v.context.baseRef !== 'string' || !Array.isArray(v.context.notes) || !v.context.notes.every((n) => typeof n === 'string')) return false
+  if (!Array.isArray(v.checks)) return false
+  return v.checks.every(
+    (c) =>
+      isRecord(c) &&
+      typeof c.check === 'string' &&
+      Array.isArray(c.findings) &&
+      c.findings.every((f) => isRecord(f) && typeof f.id === 'string' && typeof f.title === 'string' && typeof f.detail === 'string' && SEVERITIES.has(f.severity as string)),
+  )
 }
 
 export function allFindings(result: PreflightResult): Finding[] {

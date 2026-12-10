@@ -12,8 +12,10 @@ import {FieldProfiler} from '../dist/fieldguard/profile.js'
 import {plain} from '../dist/lib/command-support.js'
 import {exec} from '../dist/lib/exec.js'
 import {MAX_SOURCE_BYTES, readRepoFile} from '../dist/lib/git.js'
-import {isApiName} from '../dist/lib/sf.js'
-import {renderHtml, renderMarkdown} from '../dist/preflight/report.js'
+import {isApiName, soqlString} from '../dist/lib/sf.js'
+import {loadRun} from '../dist/preflight/engine.js'
+import {renderHtml, renderMarkdown, slackPayload} from '../dist/preflight/report.js'
+import {mentionsWord} from '../dist/lib/text.js'
 import {demoOrg} from './fake-org.js'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-sec-'))
@@ -124,6 +126,41 @@ test('Markdown report neutralises links, images and HTML from outside text', () 
   assert.ok(!/(^|[^\\])\[[^\]]*\]\(/m.test(md), 'no unescaped [text](url) link')
   assert.ok(!/<a\b/.test(md), 'no raw HTML')
   assert.ok(md.includes('run `sf x` then'), 'own code spans kept')
+})
+
+test('mentionsWord matches whole words and treats regex syntax literally', () => {
+  assert.ok(mentionsWord('new RenewalService();', 'RenewalService'))
+  assert.ok(!mentionsWord('new RenewalServiceTest();', 'RenewalService'))
+  assert.ok(!mentionsWord('aaaa', 'a.*'))
+  assert.ok(mentionsWord('x a.* y', 'a.*'))
+  assert.ok(!mentionsWord('anything', ''))
+})
+
+test('soqlString escapes quotes and backslashes', () => {
+  assert.equal(soqlString("O'Brien"), "'O\\'Brien'")
+  assert.equal(soqlString('a\\'), "'a\\\\'")
+  assert.equal(soqlString("\\' OR Name != null"), "'\\\\\\' OR Name != null'")
+})
+
+test('loadRun ignores a last-run.json that is not a run', () => {
+  const root = tmp()
+  fs.mkdirSync(path.join(root, '.preflight'))
+  const file = path.join(root, '.preflight', 'last-run.json')
+  for (const bad of ['not json', '[]', '{"level":"RED"}', JSON.stringify({checks: [{check: 'x', findings: [{id: 1}]}], context: {baseRef: 'm', notes: []}, counts: {amber: 0, info: 0, pass: 0, red: 0}, generatedAt: 'x', level: 'RED', score: 1})]) {
+    fs.writeFileSync(file, bad)
+    assert.equal(loadRun(root), undefined, bad)
+  }
+  const good = {checks: [{check: 'dependencies', findings: [{check: 'dependencies', detail: 'd', id: 'DEP-001', severity: 'red', title: 't'}], status: 'ran'}], context: {baseRef: 'main', notes: [], repoRoot: root}, counts: {amber: 0, info: 0, pass: 0, red: 1}, generatedAt: 'x', level: 'RED', score: 50}
+  fs.writeFileSync(file, JSON.stringify(good))
+  assert.deepEqual(loadRun(root), good)
+})
+
+test('Slack summary escapes outside text so it cannot add links or mentions', () => {
+  const evil = '<https://evil.example|click> <!channel> & more'
+  const result = {checks: [{check: 'dependencies', findings: [{check: 'dependencies', detail: 'd', fix: evil, id: 'DEP-001', severity: 'red', title: evil}], status: 'ran'}], context: {baseRef: 'm', notes: [], repoRoot: '/r', story: {name: evil}}, counts: {amber: 0, info: 0, pass: 0, red: 1}, generatedAt: 'x', level: 'RED', score: 50}
+  const json = JSON.stringify(slackPayload(result))
+  assert.ok(!json.includes('<https://evil') && !json.includes('<!channel>'))
+  assert.ok(json.includes('&lt;!channel&gt;'))
 })
 
 test('plain strips control characters but keeps newlines and tabs', () => {

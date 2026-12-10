@@ -1,6 +1,7 @@
 import {isTestClass} from '../../lib/metadata.js'
 import {readRepoFile} from '../../lib/git.js'
 import {soqlString} from '../../lib/sf.js'
+import {mentionsWord} from '../../lib/text.js'
 import {type Check, type DraftFinding, errorMessage} from './types.js'
 
 const FAILED = /fail|error|conflict|cancel/i
@@ -133,14 +134,4 @@ export const historyCheck: Check = async ({changes, context, host, sf}) => {
 
   const ran = findings.length > 0
   return {check: 'history', findings, reason: notes.join(' ') || undefined, status: ran ? 'ran' : 'skipped'}
-}
-
-/** Whole-word search without building a RegExp from a file name, which may hold regex syntax. */
-function mentionsWord(source: string, word: string): boolean {
-  if (!word) return false
-  const isWordChar = (ch: string | undefined) => ch !== undefined && /\w/.test(ch)
-  for (let at = source.indexOf(word); at !== -1; at = source.indexOf(word, at + 1)) {
-    if (!isWordChar(source[at - 1]) && !isWordChar(source[at + word.length])) return true
-  }
-  return false
 }
