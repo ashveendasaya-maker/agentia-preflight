@@ -55,7 +55,13 @@ export class FieldProfiler {
   ) {
     this.maxAgeMs = (options.maxAgeMinutes ?? 60) * 60_000
     if (options.cacheDir) {
-      this.cachePath = path.join(options.cacheDir, `fieldguard-${org.replace(/[^A-Za-z0-9_.-]/g, '_')}.json`)
+      // The org alias or username only names the file: anything but letters, digits, _ . @ - becomes _, a
+      // leading dot is not allowed, and the result must sit directly in cacheDir.
+      const dir = path.resolve(options.cacheDir)
+      const name = `fieldguard-${org.replace(/[^A-Za-z0-9_.@-]/g, '_').replace(/^\.+/, '_')}.json`
+      const file = path.resolve(dir, name)
+      if (path.dirname(file) !== dir || path.basename(file) !== name) throw new Error(`Unusable org name for the cache: ${org}`)
+      this.cachePath = file
       if (!options.refresh) {
         try {
           const parsed = JSON.parse(fs.readFileSync(this.cachePath, 'utf8')) as Partial<CacheFile> | null
