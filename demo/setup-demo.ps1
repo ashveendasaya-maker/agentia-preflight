@@ -5,9 +5,20 @@
 # pipeline's repository and run `agentia cicd work set US-xxx` there.
 param([string]$Path = (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'preflight-demo-repo'))
 $ErrorActionPreference = 'Stop'
-if ((Test-Path $Path) -and (Get-ChildItem $Path -Force | Select-Object -First 1)) { throw "$Path is not empty" }
-New-Item -ItemType Directory -Force $Path | Out-Null
-$Path = (Resolve-Path $Path).Path
+# The demo repo may only be created inside the folder that holds this plugin's checkout (the default puts it next
+# to the checkout). Resolve the full path first, relative to the current location, then check it before writing.
+$BasePath = [System.IO.Path]::GetFullPath((Split-Path (Split-Path $PSScriptRoot -Parent) -Parent)).TrimEnd('\', '/')
+$ResolvedPath = [System.IO.Path]::GetFullPath($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path)).TrimEnd('\', '/')
+if (-not $ResolvedPath.StartsWith($BasePath + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "The demo repo must be created inside $BasePath (got $ResolvedPath)"
+}
+$PluginRoot = [System.IO.Path]::GetFullPath((Split-Path $PSScriptRoot -Parent)).TrimEnd('\', '/')
+if ($ResolvedPath -eq $PluginRoot -or $ResolvedPath.StartsWith($PluginRoot + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "The demo repo must not be inside the plugin checkout ($PluginRoot)"
+}
+if ((Test-Path -LiteralPath $ResolvedPath) -and (Get-ChildItem -LiteralPath $ResolvedPath -Force | Select-Object -First 1)) { throw "$ResolvedPath is not empty" }
+New-Item -ItemType Directory -Force -Path $ResolvedPath | Out-Null
+$Path = $ResolvedPath
 
 Copy-Item -Recurse (Join-Path $PSScriptRoot 'org\*') $Path
 Set-Content -Path (Join-Path $Path '.gitignore') -Value ".sf/`n.sfdx/`n.preflight/`nnode_modules/" -Encoding utf8

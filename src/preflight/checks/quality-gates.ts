@@ -1,6 +1,7 @@
 import {readRepoFile} from '../../lib/git.js'
 import {isTestClass} from '../../lib/metadata.js'
 import {type Check, type DraftFinding, errorMessage, where} from './types.js'
+import {mentionsWord} from '../../lib/text.js'
 
 function lineAt(text: string, index: number): number {
   return text.slice(0, index).split('\n').length
@@ -121,7 +122,7 @@ export const qualityGateCheck: Check = async ({changes, host}) => {
     if (!/\.(cls|trigger)$/.test(file)) continue
     findings.push(...staticGates(file, source))
     const name = file.split('/').pop()!.replace(/\.(cls|trigger)$/, '')
-    if (/\.cls$/.test(file) && !isTestClass(source) && !testSources.some((t) => new RegExp(`\\b${name}\\b`).test(t))) {
+    if (/\.cls$/.test(file) && !isTestClass(source) && !testSources.some((t) => mentionsWord(t, name))) {
       findings.push({
         check: 'quality-gates',
         detail: `No test class in the repository references ${name}. Production deployments need 75% Apex coverage, and this class contributes none.`,

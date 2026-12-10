@@ -99,5 +99,5 @@ export function isApiName(value: unknown): value is string {
 
 /** Escapes a value for a single-quoted SOQL string literal. */
 export function soqlString(value: string): string {
-  return `'${value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`
+  return `'${String(value).replace(/[\\']/g, (ch) => `\\${ch}`)}'`
 }
