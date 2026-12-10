@@ -107,7 +107,23 @@ test('Markdown report escapes the base ref and other outside text', () => {
   assert.ok(!/<(img|script|b)\b/.test(md), 'no raw HTML')
   assert.ok(!md.includes('| Injected |'), 'no extra table row')
   const row = md.split('\n').find((l) => l.startsWith('| Compared against'))
-  assert.equal((row.match(/`/g) ?? []).length, 2, 'base ref stays one code span')
+  assert.equal((row.match(/(^|[^\\])\|/g) ?? []).length, 3, 'base ref stays in one table cell')
+})
+
+test('Markdown report neutralises links, images and HTML from outside text', () => {
+  const evil = '[click](javascript:alert(1)) ![x](https://evil/x.png) <a href=x>a</a> & | `tick`'
+  const result = {
+    checks: [{check: 'dependencies', findings: [{check: 'dependencies', detail: evil, fix: 'run `sf x` then ' + evil, id: 'DEP-001', severity: 'red', title: evil}], status: 'ran'}],
+    context: {baseRef: evil, notes: [evil], repoRoot: '/r', story: {name: evil}, targetOrg: evil},
+    counts: {amber: 0, info: 0, pass: 0, red: 1},
+    generatedAt: '2026-12-10T00:00:00Z',
+    level: 'RED',
+    score: 50,
+  }
+  const md = renderMarkdown(result)
+  assert.ok(!/(^|[^\\])\[[^\]]*\]\(/m.test(md), 'no unescaped [text](url) link')
+  assert.ok(!/<a\b/.test(md), 'no raw HTML')
+  assert.ok(md.includes('run `sf x` then'), 'own code spans kept')
 })
 
 test('plain strips control characters but keeps newlines and tabs', () => {

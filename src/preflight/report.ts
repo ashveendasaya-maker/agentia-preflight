@@ -29,19 +29,41 @@ function targetLabel(result: PreflightResult): string {
   return org ?? 'unknown'
 }
 
-/** Makes a value safe inside a Markdown table cell: no row breaks, no column breaks, no HTML. */
-function esc(s: string): string {
-  return String(s).replaceAll(/[\r\n]+/g, ' ').replaceAll('|', '\\|').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+/**
+ * Output encoding for the reports. Each function escapes in a single pass with a fixed table, so every character
+ * that matters is handled and the order of replacements cannot undo an earlier one.
+ */
+function encodeWith(table: Readonly<Record<string, string>>, pattern: RegExp, s: unknown): string {
+  return String(s).replace(pattern, (ch) => table[ch] ?? ch)
 }
 
-/** Free text in the Markdown body: Markdown such as `code` is kept, raw HTML is not. */
-function text(s: string): string {
-  return String(s).replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+const HTML_ENTITIES: Readonly<Record<string, string>> = {'"': '&quot;', '&': '&amp;', "'": '&#39;', '<': '&lt;', '>': '&gt;'}
+
+/** Markdown punctuation that can start a link, image, HTML tag or emphasis, and the table separators. */
+const MD_CELL: Readonly<Record<string, string>> = {
+  '\n': ' ', '\r': ' ', '!': '\\!', '&': '&amp;', '(': '\\(', ')': '\\)', '*': '\\*', '<': '&lt;', '>': '&gt;',
+  '[': '\\[', '\\': '\\\\', ']': '\\]', '_': '\\_', '`': "'", '|': '\\|',
 }
 
-/** A value shown as inline code: escaped for the table and free of backticks, which would end the code span. */
-function code(s: string): string {
-  return `\`${esc(s).replaceAll('`', "'")}\``
+/** Free text: links, images and HTML are neutralised; `code` spans in Preflight's own fix text are kept. */
+const MD_TEXT: Readonly<Record<string, string>> = {'!': '\\!', '&': '&amp;', '<': '&lt;', '>': '&gt;', '[': '\\[', ']': '\\]'}
+
+/** Inside a code span nothing renders, so only what would end the span or break the table row is changed. */
+const MD_CODE: Readonly<Record<string, string>> = {'\n': ' ', '\r': ' ', '`': "'", '|': '\\|'}
+
+/** A value inside a Markdown table cell: plain text only, on one line. */
+function esc(s: unknown): string {
+  return encodeWith(MD_CELL, /[\n\r!&()*<>[\\\]_`|]/g, s)
+}
+
+/** Free text in the Markdown body. */
+function text(s: unknown): string {
+  return encodeWith(MD_TEXT, /[!&<>[\]]/g, s)
+}
+
+/** A value shown as inline code. */
+function code(s: unknown): string {
+  return `\`${encodeWith(MD_CODE, /[\n\r`|]/g, s)}\``
 }
 
 export function renderMarkdown(result: PreflightResult): string {
@@ -51,7 +73,7 @@ export function renderMarkdown(result: PreflightResult): string {
   lines.push('| | |', '|---|---|')
   lines.push(`| Story | ${esc(storyLabel(result))} |`)
   lines.push(`| Target | ${esc(targetLabel(result))} |`)
-  lines.push(`| Compared against | ${code(result.context.baseRef)} |`)
+  lines.push(`| Compared against | ${esc(result.context.baseRef)} |`)
   lines.push(`| Risk score | ${result.score}/100 |`)
   lines.push(`| Findings | ${result.counts.red} red, ${result.counts.amber} amber, ${result.counts.info} info, ${result.counts.pass} passed |`)
   lines.push(`| Generated | ${esc(result.generatedAt)} |`, '')
@@ -85,14 +107,14 @@ export function renderMarkdown(result: PreflightResult): string {
 
 function findingMarkdown(f: Finding): string[] {
   const out = [`### ${ICON[f.severity] ?? ''} ${text(f.id)} · ${text(f.title)}`, '', text(f.detail), '']
-  if (f.file) out.push(`- **Where:** ${code(`${f.file}${f.line ? `:${f.line}` : ''}`)}`)
+  if (f.file) out.push(`- **Where:** ${esc(`${f.file}${f.line ? `:${f.line}` : ''}`)}`)
   if (f.fix) out.push(`- **Fix:** ${text(f.fix)}`)
   out.push(`- **Explain:** ${code(`agentia preflight explain ${f.id}`)}`, '')
   return out
 }
 
-function html(s: string): string {
-  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
+function html(s: unknown): string {
+  return encodeWith(HTML_ENTITIES, /["&'<>]/g, s)
 }
 
 /** Self-contained HTML report: no external assets, so it can be attached or opened offline. */
