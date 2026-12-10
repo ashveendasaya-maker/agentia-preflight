@@ -13,7 +13,7 @@ import {plain} from '../dist/lib/command-support.js'
 import {exec} from '../dist/lib/exec.js'
 import {MAX_SOURCE_BYTES, readRepoFile} from '../dist/lib/git.js'
 import {isApiName} from '../dist/lib/sf.js'
-import {renderHtml} from '../dist/preflight/report.js'
+import {renderHtml, renderMarkdown} from '../dist/preflight/report.js'
 import {demoOrg} from './fake-org.js'
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'preflight-sec-'))
@@ -81,6 +81,33 @@ test('HTML report escapes values loaded from last-run.json', () => {
   }
   const page = renderHtml(result)
   assert.ok(!page.includes('<script>alert'), 'no raw script tag')
+})
+
+test('cache file name from the org alias stays inside the cache folder', () => {
+  const cacheDir = tmp()
+  for (const org of ['../../etc/passwd', '..', '.hidden', 'me@example.com', 'a/b\\c']) {
+    const profiler = new FieldProfiler(demoOrg(), org, {cacheDir})
+    profiler.save()
+  }
+  const names = fs.readdirSync(cacheDir).filter((n) => n !== '.gitignore')
+  assert.equal(names.length, 5)
+  for (const n of names) assert.match(n, /^fieldguard-[A-Za-z0-9_@-][A-Za-z0-9_.@-]*\.json$/)
+})
+
+test('Markdown report escapes the base ref and other outside text', () => {
+  const result = {
+    checks: [{check: 'dependencies', findings: [{check: 'dependencies', detail: '<img src=x onerror=alert(1)>', id: 'DEP-001', severity: 'red', title: 't'}], status: 'ran'}],
+    context: {baseRef: 'main` | <b>x</b>\n| Injected | row', notes: ['<script>n</script>'], repoRoot: '/r'},
+    counts: {amber: 0, info: 0, pass: 0, red: 1},
+    generatedAt: '2026-12-10T00:00:00Z',
+    level: 'RED',
+    score: 50,
+  }
+  const md = renderMarkdown(result)
+  assert.ok(!/<(img|script|b)\b/.test(md), 'no raw HTML')
+  assert.ok(!md.includes('| Injected |'), 'no extra table row')
+  const row = md.split('\n').find((l) => l.startsWith('| Compared against'))
+  assert.equal((row.match(/`/g) ?? []).length, 2, 'base ref stays one code span')
 })
 
 test('plain strips control characters but keeps newlines and tabs', () => {

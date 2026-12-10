@@ -9,6 +9,9 @@ import {host, plain, runtime, thresholdFlags} from '../../lib/command-support.js
 import {repoRoot} from '../../lib/git.js'
 import {isApiName} from '../../lib/sf.js'
 
+const MAX_OBJECTS = 20
+const MAX_FIELDS = 200
+
 export default class FieldguardScan extends AgentiaCommand {
   static override description = `Profile how much real data uses each field in an org.
 
@@ -26,7 +29,7 @@ so it only needs read access to the object. Results are cached for an hour in .p
     ...thresholdFlags,
     'custom-only': Flags.boolean({default: false, description: 'Profile custom fields only.'}),
     field: Flags.string({char: 'f', description: 'Fields to profile. Defaults to every data field on the object.', multiple: true}),
-    limit: Flags.integer({default: 60, description: 'Maximum fields to profile per object (each one costs a query).'}),
+    limit: Flags.integer({default: 60, description: 'Maximum fields to profile per object (each one costs a query).', max: MAX_FIELDS, min: 1}),
     object: Flags.string({char: 's', description: 'sObject API name to profile.', multiple: true, required: true}),
     refresh: Flags.boolean({default: false, description: 'Ignore the cache and query the org again.'}),
     'target-org': Flags.string({char: 'o', description: 'Salesforce CLI alias or username.', required: true}),
@@ -34,6 +37,9 @@ so it only needs read access to the object. Results are cached for an hour in .p
 
   public async run(): Promise<{profiles: Array<FieldProfile & {verdict: string}>}> {
     const {flags} = await this.parse(FieldguardScan)
+    // Each object and field costs org queries, so the lists a user can pass are bounded.
+    if (flags.object.length > MAX_OBJECTS) this.error(`Pass at most ${MAX_OBJECTS} --object values per run.`, {exit: 2})
+    if ((flags.field?.length ?? 0) > MAX_FIELDS) this.error(`Pass at most ${MAX_FIELDS} --field values per run.`, {exit: 2})
     for (const name of [...flags.object, ...(flags.field ?? [])]) {
       if (!isApiName(name)) this.error(`"${plain(name)}" is not a Salesforce API name (letters, digits and underscores, starting with a letter).`, {exit: 2})
     }
